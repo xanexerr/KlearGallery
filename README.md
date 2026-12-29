@@ -7,6 +7,14 @@ An offline Android gallery manager built with Kotlin, Jetpack Compose, Room, and
 
 I built this because stock phone galleries make it tedious to clean up thousands of burst shots, screenshots, and blurry photos without uploading everything to the cloud.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="KlearGallery Settings" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/vault.png" alt="KlearGallery Private Vault" width="240" />
+</p>
+
 ## What it does
 
 - **Gallery & Albums**
