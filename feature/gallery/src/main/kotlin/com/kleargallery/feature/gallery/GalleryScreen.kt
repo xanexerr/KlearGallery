@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
@@ -82,6 +83,7 @@ import coil3.request.ImageRequest
 import com.kleargallery.core.model.AlbumSummary
 import com.kleargallery.core.model.MediaItem
 import com.kleargallery.core.ui.components.AlbumPickerBottomSheet
+import com.kleargallery.core.ui.components.EmptyStateView
 import com.kleargallery.core.ui.components.GridFastScroller
 import com.kleargallery.core.ui.components.MediaGridTile
 import com.kleargallery.core.ui.components.TagPickerBottomSheet
@@ -414,13 +416,15 @@ fun GalleryScreen(
                 }
 
                 if (state.mediaItems.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = if (state.isSyncing) "Indexing gallery..." else "No photos or videos found",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    EmptyStateView(
+                        icon = Icons.Filled.PhotoLibrary,
+                        title = if (state.isSyncing) "Indexing gallery..." else "No matching media",
+                        subtitle = if (state.searchQuery.isNotBlank() || state.selectedTagId != null) {
+                            "Try clearing your search or filter chips."
+                        } else {
+                            "Photos and videos on your device will appear here."
+                        },
+                    )
                 } else {
                     val entries = remember(state.mediaItems) { buildDateGroupedEntries(state.mediaItems) }
                     val gridState = rememberLazyGridState()

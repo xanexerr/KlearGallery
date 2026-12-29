@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kleargallery.core.model.DuplicateGroup
 import com.kleargallery.core.model.MediaItem
+import com.kleargallery.core.ui.components.EmptyStateView
 import com.kleargallery.core.ui.components.MediaGridTile
 import com.kleargallery.core.ui.components.photoGridDragSelect
 import com.kleargallery.core.ui.util.formatFileSize
@@ -322,13 +324,11 @@ private fun DuplicateList(
     onCompareClick: (groupId: Long, initialMediaId: Long) -> Unit,
 ) {
     if (groups.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = "No similar photos clustered yet. Tap Scan above.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        EmptyStateView(
+            icon = Icons.Filled.CheckCircle,
+            title = "No similar photos",
+            subtitle = "Tap Scan above or try Loose similarity to catch more near-duplicates.",
+        )
         return
     }
 
@@ -393,13 +393,11 @@ private fun QuickTrashGrid(
     onToggleSelection: (Long) -> Unit,
 ) {
     if (items.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        EmptyStateView(
+            icon = Icons.Filled.CheckCircle,
+            title = "Looks clean",
+            subtitle = emptyText,
+        )
         return
     }
 

@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.kleargallery.core.model.VaultItem
+import com.kleargallery.core.ui.components.EmptyStateView
 import com.kleargallery.core.ui.components.photoGridDragSelect
 import com.kleargallery.core.ui.util.formatFileSize
 
@@ -237,20 +238,12 @@ fun VaultScreen(
         },
     ) { innerPadding ->
         if (state.items.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Vault is empty.\nSelect photos in Gallery and tap the Lock icon to hide them here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            EmptyStateView(
+                icon = Icons.Filled.Lock,
+                title = "Private Vault is empty",
+                subtitle = "Select photos in Gallery and tap the Lock icon to encrypt and hide them here.",
+                modifier = Modifier.padding(innerPadding),
+            )
         } else {
             val gridState = rememberLazyGridState()
             val idMap = remember(state.items) {

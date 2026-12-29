@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KlearGallery" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Theme.KlearGallery.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0E1514</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_round</item>
+        <item name="postSplashScreenTheme">@style/Theme.KlearGallery</item>
+    </style>
+</resources>
