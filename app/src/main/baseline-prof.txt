@@ -1,0 +1,13 @@
+# Startup & hot-path ART Baseline Profile rules for KlearGallery (120Hz scrolling & cold start)
+HSPLcom/kleargallery/app/KlearGalleryApp;->**(**)**
+HSPLcom/kleargallery/app/MainActivity;->**(**)**
+HSPLcom/kleargallery/app/AppContainer;->**(**)**
+HSPLcom/kleargallery/core/data/sync/MediaStoreSyncEngine;->**(**)**
+HSPLcom/kleargallery/core/data/repository/MediaRepository;->**(**)**
+HSPLcom/kleargallery/core/ui/components/MediaGridTileKt;->**(**)**
+HSPLcom/kleargallery/core/ui/components/DragMultiSelectKt;->**(**)**
+HSPLcom/kleargallery/feature/gallery/GalleryScreenKt;->**(**)**
+HSPLcom/kleargallery/feature/gallery/GalleryViewModel;->**(**)**
+HSPLcom/kleargallery/feature/clean/SwipeCleanScreenKt;->**(**)**
+HSPLcom/kleargallery/feature/smart/SmartCleanScreenKt;->**(**)**
+HSPLcom/kleargallery/feature/vault/VaultScreenKt;->**(**)**

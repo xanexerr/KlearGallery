@@ -1,0 +1,24 @@
+[package]
+name = "gallery-core"
+version = "0.1.0"
+edition = "2021"
+description = "Image hashing, blur scoring, and duplicate clustering for KlearGallery"
+
+[lib]
+name = "gallery_core"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen-cli"]
+
+[features]
+default = []
+bindgen-cli = ["uniffi/cli"]
+
+[dependencies]
+uniffi = "0.28"
+rayon = "1.10"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+zune-jpeg = "0.4"
