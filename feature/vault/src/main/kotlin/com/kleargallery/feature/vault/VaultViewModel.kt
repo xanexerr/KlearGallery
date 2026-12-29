@@ -86,6 +86,9 @@ class VaultViewModel(
     suspend fun loadFullBytes(vaultId: String): ByteArray? =
         repository.decryptVaultFull(vaultId)
 
+    suspend fun decryptVideoTempFile(vaultId: String): java.io.File? =
+        repository.decryptVaultToTempFile(vaultId, "mp4")
+
     fun restoreSelected() {
         val items = uiState.value.selectedItems
         if (items.isEmpty() || isBusy.value) return

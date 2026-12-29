@@ -76,8 +76,7 @@ pub fn cluster_duplicates(
         .flat_map_iter(|i| {
             let a = sorted[i];
             let mut local = Vec::new();
-            for j in (i + 1)..n {
-                let b = sorted[j];
+            for (j, b) in sorted.iter().enumerate().skip(i + 1) {
                 if let Some(win) = window_ms {
                     if b.date_taken_ms.saturating_sub(a.date_taken_ms) > win {
                         break;
@@ -136,7 +135,7 @@ pub fn cluster_duplicates(
         })
         .collect();
 
-    clusters.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    clusters.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
     clusters.into_iter().map(|(_, c)| c).collect()
 }
 
@@ -169,5 +168,26 @@ mod tests {
         assert_eq!(clusters.len(), 1);
         assert_eq!(clusters[0].best_media_id, 2);
         assert_eq!(clusters[0].member_ids.len(), 3);
+    }
+
+    #[test]
+    fn time_window_separates_distant_shots() {
+        let items = vec![
+            media(1, 0b1111_0000, 100.0, 1_000),
+            media(2, 0b1111_0000, 150.0, 5_000),           // 4s later -> same burst
+            media(3, 0b1111_0000, 200.0, 10_000_000),      // >2h later -> outside 60s window
+        ];
+        let clusters = cluster_duplicates(&items, 4, Some(60));
+        assert_eq!(clusters.len(), 1);
+        assert_eq!(clusters[0].member_ids.len(), 2);
+    }
+
+    #[test]
+    fn handles_one_thousand_items_quickly() {
+        let items: Vec<HashedMedia> = (0..1000)
+            .map(|i| media(i, (i * 2654435761i64) ^ (i << 17), 100.0, i * 1000))
+            .collect();
+        let clusters = cluster_duplicates(&items, 4, None);
+        assert!(clusters.len() < 1000);
     }
 }

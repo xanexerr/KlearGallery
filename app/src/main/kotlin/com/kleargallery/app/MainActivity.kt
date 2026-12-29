@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -49,11 +51,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.kleargallery.core.data.sync.AppThemeMode
+import com.kleargallery.core.data.sync.GallerySettings
 import com.kleargallery.core.ui.theme.KlearGalleryTheme
 import com.kleargallery.feature.clean.CleanViewModel
 import com.kleargallery.feature.clean.SwipeCleanScreen
 import com.kleargallery.feature.gallery.GalleryScreen
+import com.kleargallery.feature.gallery.GallerySettingsScreen
 import com.kleargallery.feature.gallery.GalleryViewModel
+import com.kleargallery.feature.gallery.PhotoEditorScreen
 import com.kleargallery.feature.gallery.PhotoViewerScreen
 import com.kleargallery.feature.smart.DuplicateCompareScreen
 import com.kleargallery.feature.smart.SmartCleanScreen
@@ -80,7 +86,18 @@ class MainActivity : FragmentActivity() {
         val container = (application as KlearGalleryApp).container
 
         setContent {
-            KlearGalleryTheme {
+            val settings by container.mediaRepository.settings.collectAsStateWithLifecycle(
+                initialValue = GallerySettings(),
+            )
+            val darkTheme = when (settings.themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+            KlearGalleryTheme(
+                darkTheme = darkTheme,
+                dynamicColor = settings.dynamicColor,
+            ) {
                 KlearGalleryRoot(container = container)
             }
         }
@@ -162,6 +179,13 @@ private fun KlearGalleryRoot(container: AppContainer) {
                 GalleryScreen(
                     viewModel = galleryViewModel,
                     onMediaClick = { mediaId -> navController.navigate("viewer/$mediaId") },
+                    onOpenSettings = { navController.navigate("settings") },
+                )
+            }
+            composable("settings") {
+                GallerySettingsScreen(
+                    viewModel = galleryViewModel,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(TopDestination.CLEAN.route) {
@@ -201,6 +225,18 @@ private fun KlearGalleryRoot(container: AppContainer) {
             ) { entry ->
                 val mediaId = entry.arguments?.getLong("mediaId") ?: return@composable
                 PhotoViewerScreen(
+                    mediaId = mediaId,
+                    viewModel = galleryViewModel,
+                    onEditClick = { id -> navController.navigate("editor/$id") },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = "editor/{mediaId}",
+                arguments = listOf(navArgument("mediaId") { type = NavType.LongType }),
+            ) { entry ->
+                val mediaId = entry.arguments?.getLong("mediaId") ?: return@composable
+                PhotoEditorScreen(
                     mediaId = mediaId,
                     viewModel = galleryViewModel,
                     onBack = { navController.popBackStack() },

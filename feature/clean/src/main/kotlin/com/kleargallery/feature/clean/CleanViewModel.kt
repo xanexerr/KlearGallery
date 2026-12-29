@@ -41,6 +41,9 @@ data class CleanUiState(
     val pendingTrash: List<MediaItem> = emptyList(),
     val albums: List<AlbumSummary> = emptyList(),
     val canUndo: Boolean = false,
+    val sessionKeptCount: Int = 0,
+    val sessionTrashedCount: Int = 0,
+    val sessionReclaimedBytes: Long = 0L,
 ) {
     val pendingTrashBytes: Long get() = pendingTrash.sumOf { it.sizeBytes }
     val reviewedInScopeCount: Int get() = (scopeTotalCount - unreviewedQueue.size).coerceAtLeast(0)
@@ -59,6 +62,7 @@ class CleanViewModel(
     private val scopeMode = MutableStateFlow(CleanScopeMode.ALL)
     private val selectedBucketKey = MutableStateFlow<String?>(null)
     private val undoStack = MutableStateFlow<List<Long>>(emptyList())
+    private val sessionStats = MutableStateFlow(Triple(0, 0, 0L))
     private val _events = MutableSharedFlow<CleanEvent>()
     val events: SharedFlow<CleanEvent> = _events.asSharedFlow()
 
@@ -69,6 +73,7 @@ class CleanViewModel(
         repository.observePendingTrash(),
         repository.observeAlbums(),
         undoStack,
+        sessionStats,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val mode = values[0] as CleanScopeMode
@@ -81,6 +86,8 @@ class CleanViewModel(
         val albums = values[4] as List<AlbumSummary>
         @Suppress("UNCHECKED_CAST")
         val undo = values[5] as List<Long>
+        @Suppress("UNCHECKED_CAST")
+        val stats = values[6] as Triple<Int, Int, Long>
 
         val allUnreviewed = allActive.filter { it.reviewState == ReviewState.UNREVIEWED }
 
@@ -145,6 +152,9 @@ class CleanViewModel(
             pendingTrash = pending,
             albums = albums,
             canUndo = undo.isNotEmpty(),
+            sessionKeptCount = stats.first,
+            sessionTrashedCount = stats.second,
+            sessionReclaimedBytes = stats.third,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -165,6 +175,8 @@ class CleanViewModel(
         viewModelScope.launch {
             repository.setReviewState(item.mediaId, ReviewState.KEPT)
             undoStack.value = undoStack.value + item.mediaId
+            val s = sessionStats.value
+            sessionStats.value = Triple(s.first + 1, s.second, s.third)
         }
     }
 
@@ -172,6 +184,8 @@ class CleanViewModel(
         viewModelScope.launch {
             repository.setReviewState(item.mediaId, ReviewState.PENDING_TRASH)
             undoStack.value = undoStack.value + item.mediaId
+            val s = sessionStats.value
+            sessionStats.value = Triple(s.first, s.second + 1, s.third + item.sizeBytes)
         }
     }
 

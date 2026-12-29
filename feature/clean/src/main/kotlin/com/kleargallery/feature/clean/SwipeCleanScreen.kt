@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Pause
@@ -262,14 +263,44 @@ fun SwipeCleanScreen(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("All caught up!", style = MaterialTheme.typography.headlineSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        if (state.pendingTrash.isNotEmpty()) {
-                            Button(onClick = { viewModel.requestClearTrashItems() }) {
+                    Card(
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(56.dp),
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text("All caught up!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            if (state.sessionKeptCount + state.sessionTrashedCount > 0) {
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    "Clear Recycle Bin (${state.pendingTrash.size} • ${formatFileSize(state.pendingTrashBytes)})",
+                                    text = "This session: Kept ${state.sessionKeptCount} • Queued ${state.sessionTrashedCount} • Saved ${formatFileSize(state.sessionReclaimedBytes)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            if (state.pendingTrash.isNotEmpty()) {
+                                Button(onClick = { viewModel.requestClearTrashItems() }) {
+                                    Text(
+                                        "Clear Recycle Bin (${state.pendingTrash.size} • ${formatFileSize(state.pendingTrashBytes)})",
+                                    )
+                                }
                             }
                         }
                     }

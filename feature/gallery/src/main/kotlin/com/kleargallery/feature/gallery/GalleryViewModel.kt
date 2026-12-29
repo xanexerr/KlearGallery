@@ -4,7 +4,10 @@ import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.kleargallery.core.data.edit.PhotoEditSpec
 import com.kleargallery.core.data.repository.MediaRepository
+import com.kleargallery.core.data.sync.AppThemeMode
+import com.kleargallery.core.data.sync.GallerySettings
 import com.kleargallery.core.model.AlbumSummary
 import com.kleargallery.core.model.MediaItem
 import com.kleargallery.core.model.MediaTag
@@ -33,9 +36,17 @@ enum class GalleryFilter {
     VIDEOS,
 }
 
+enum class GallerySortOrder(val label: String) {
+    DATE_DESC("Newest first"),
+    DATE_ASC("Oldest first"),
+    SIZE_DESC("Largest first"),
+    NAME_ASC("Name (A–Z)"),
+}
+
 data class GalleryUiState(
     val mode: GalleryTabMode = GalleryTabMode.PHOTOS,
     val filter: GalleryFilter = GalleryFilter.ALL,
+    val sortOrder: GallerySortOrder = GallerySortOrder.DATE_DESC,
     val selectedTagId: Long? = null,
     val columnCount: Int = 3,
     val searchQuery: String = "",
@@ -65,12 +76,23 @@ class GalleryViewModel(
 
     private val mode = MutableStateFlow(GalleryTabMode.PHOTOS)
     private val filter = MutableStateFlow(GalleryFilter.ALL)
+    private val sortOrder = MutableStateFlow(GallerySortOrder.DATE_DESC)
     private val selectedTagId = MutableStateFlow<Long?>(null)
-    private val columnCount = MutableStateFlow(3)
+    private val columnCountOverride = MutableStateFlow<Int?>(null)
     private val searchQuery = MutableStateFlow("")
     private val selectedAlbum = MutableStateFlow<AlbumSummary?>(null)
     private val isSyncing = MutableStateFlow(false)
     private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    val settings: StateFlow<GallerySettings> = repository.settings.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = GallerySettings(),
+    )
+
+    private val effectiveColumns = combine(settings, columnCountOverride) { s, override ->
+        override ?: s.defaultColumns
+    }
 
     private val _events = MutableSharedFlow<GalleryEvent>()
     val events: SharedFlow<GalleryEvent> = _events.asSharedFlow()
@@ -86,19 +108,26 @@ class GalleryViewModel(
         }
     }
 
-    private val mediaFlow = combine(rawMediaFlow, filter) { items, activeFilter ->
-        when (activeFilter) {
+    private val mediaFlow = combine(rawMediaFlow, filter, sortOrder) { items, activeFilter, order ->
+        val filtered = when (activeFilter) {
             GalleryFilter.ALL -> items
             GalleryFilter.FAVORITES -> items.filter { it.isFavorite }
             GalleryFilter.VIDEOS -> items.filter { it.mediaType == MediaType.VIDEO }
+        }
+        when (order) {
+            GallerySortOrder.DATE_DESC -> filtered.sortedByDescending { it.dateTakenMs }
+            GallerySortOrder.DATE_ASC -> filtered.sortedBy { it.dateTakenMs }
+            GallerySortOrder.SIZE_DESC -> filtered.sortedByDescending { it.sizeBytes }
+            GallerySortOrder.NAME_ASC -> filtered.sortedBy { it.displayName.lowercase() }
         }
     }
 
     val uiState: StateFlow<GalleryUiState> = combine(
         mode,
         filter,
+        sortOrder,
         selectedTagId,
-        columnCount,
+        effectiveColumns,
         searchQuery,
         selectedAlbum,
         mediaFlow,
@@ -111,21 +140,54 @@ class GalleryViewModel(
         GalleryUiState(
             mode = values[0] as GalleryTabMode,
             filter = values[1] as GalleryFilter,
-            selectedTagId = values[2] as Long?,
-            columnCount = values[3] as Int,
-            searchQuery = values[4] as String,
-            selectedAlbum = values[5] as AlbumSummary?,
-            mediaItems = values[6] as List<MediaItem>,
-            albums = values[7] as List<AlbumSummary>,
-            tags = values[8] as List<MediaTag>,
-            isSyncing = values[9] as Boolean,
-            selectedIds = values[10] as Set<Long>,
+            sortOrder = values[2] as GallerySortOrder,
+            selectedTagId = values[3] as Long?,
+            columnCount = values[4] as Int,
+            searchQuery = values[5] as String,
+            selectedAlbum = values[6] as AlbumSummary?,
+            mediaItems = values[7] as List<MediaItem>,
+            albums = values[8] as List<AlbumSummary>,
+            tags = values[9] as List<MediaTag>,
+            isSyncing = values[10] as Boolean,
+            selectedIds = values[11] as Set<Long>,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = GalleryUiState(),
     )
+
+    fun setSortOrder(order: GallerySortOrder) {
+        sortOrder.value = order
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { repository.setThemeMode(mode) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { repository.setDynamicColor(enabled) }
+    }
+
+    fun setDefaultColumns(columns: Int) {
+        columnCountOverride.value = null
+        viewModelScope.launch { repository.setDefaultColumns(columns) }
+    }
+
+    fun setBlurThreshold(threshold: Float) {
+        viewModelScope.launch { repository.setBlurThreshold(threshold) }
+    }
+
+    suspend fun clearCaches(): Long = repository.clearCaches()
+
+    suspend fun saveEditedCopy(item: MediaItem, spec: PhotoEditSpec) {
+        val ok = repository.saveEditedPhotoCopy(item, spec)
+        _events.emit(
+            GalleryEvent.ShowMessage(
+                if (ok) "Saved edited copy to KlearEdited" else "Could not save edited photo",
+            ),
+        )
+    }
 
     fun setMode(newMode: GalleryTabMode) {
         mode.value = newMode
@@ -246,17 +308,18 @@ class GalleryViewModel(
     }
 
     fun setColumnCount(columns: Int) {
-        columnCount.value = columns.coerceIn(2, 5)
+        columnCountOverride.value = columns.coerceIn(2, 5)
     }
 
     fun cycleColumnCount() {
-        val next = when (columnCount.value) {
+        val current = uiState.value.columnCount
+        val next = when (current) {
             2 -> 3
             3 -> 4
             4 -> 5
             else -> 2
         }
-        columnCount.value = next
+        columnCountOverride.value = next
     }
 
     fun onSearchQueryChanged(query: String) {

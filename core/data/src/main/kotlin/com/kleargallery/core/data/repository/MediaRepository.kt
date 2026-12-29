@@ -10,11 +10,15 @@ import com.kleargallery.core.data.album.AlbumOperations
 import com.kleargallery.core.data.analysis.AnalysisProgress
 import com.kleargallery.core.data.analysis.AutoScanScheduler
 import com.kleargallery.core.data.analysis.MediaAnalyzerRunner
+import com.kleargallery.core.data.edit.PhotoEditSpec
+import com.kleargallery.core.data.edit.PhotoEditorHelper
 import com.kleargallery.core.data.local.MediaDao
 import com.kleargallery.core.data.local.MediaTagCrossRef
 import com.kleargallery.core.data.local.TagDao
 import com.kleargallery.core.data.local.TagEntity
 import com.kleargallery.core.data.local.toDomain
+import com.kleargallery.core.data.sync.AppThemeMode
+import com.kleargallery.core.data.sync.GallerySettings
 import com.kleargallery.core.data.sync.MediaStoreSyncEngine
 import com.kleargallery.core.data.sync.SyncPreferences
 import com.kleargallery.core.data.vault.VaultHideResult
@@ -27,12 +31,16 @@ import com.kleargallery.core.model.MediaTag
 import com.kleargallery.core.model.ReviewState
 import com.kleargallery.core.model.VaultItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.File
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MediaRepository(
     private val context: Context,
     private val mediaDao: MediaDao,
@@ -45,6 +53,7 @@ class MediaRepository(
     val analysisProgress: StateFlow<AnalysisProgress> = analyzerRunner.progress
     val autoScanEnabled: Flow<Boolean> = syncPreferences.autoScanEnabled
     val duplicateMaxHamming: Flow<Int> = syncPreferences.duplicateMaxHamming
+    val settings: Flow<GallerySettings> = syncPreferences.settings
 
     fun observeActiveMedia(): Flow<List<MediaItem>> =
         mediaDao.observeActiveMedia().map { list -> list.map { it.toDomain() } }
@@ -166,26 +175,31 @@ class MediaRepository(
         mediaDao.observeScreenshots().map { list -> list.map { it.toDomain() } }
 
     fun observeBlurryPhotos(): Flow<List<MediaItem>> =
-        mediaDao.observeBlurryPhotos().map { list -> list.map { it.toDomain() } }
+        syncPreferences.settings.flatMapLatest { s ->
+            mediaDao.observeBlurryPhotos(blurThreshold = s.blurThreshold)
+                .map { list -> list.map { it.toDomain() } }
+        }
 
     fun observeLargeVideos(): Flow<List<MediaItem>> =
         mediaDao.observeLargeVideos().map { list -> list.map { it.toDomain() } }
 
     fun observeCleanStats(): Flow<CleanStats> =
-        mediaDao.observeCleanStats().map { row ->
-            CleanStats(
-                totalItems = row.totalItems,
-                analyzedItems = row.analyzedItems,
-                unreviewedCount = row.unreviewedCount,
-                pendingTrashCount = row.pendingTrashCount,
-                pendingTrashBytes = row.pendingTrashBytes,
-                screenshotCount = row.screenshotCount,
-                screenshotBytes = row.screenshotBytes,
-                blurryCount = row.blurryCount,
-                largeVideoCount = row.largeVideoCount,
-                largeVideoBytes = row.largeVideoBytes,
-                duplicateGroupCount = row.duplicateGroupCount,
-            )
+        syncPreferences.settings.flatMapLatest { s ->
+            mediaDao.observeCleanStats(blurThreshold = s.blurThreshold).map { row ->
+                CleanStats(
+                    totalItems = row.totalItems,
+                    analyzedItems = row.analyzedItems,
+                    unreviewedCount = row.unreviewedCount,
+                    pendingTrashCount = row.pendingTrashCount,
+                    pendingTrashBytes = row.pendingTrashBytes,
+                    screenshotCount = row.screenshotCount,
+                    screenshotBytes = row.screenshotBytes,
+                    blurryCount = row.blurryCount,
+                    largeVideoCount = row.largeVideoCount,
+                    largeVideoBytes = row.largeVideoBytes,
+                    duplicateGroupCount = row.duplicateGroupCount,
+                )
+            }
         }
 
     fun observeDuplicateGroups(): Flow<List<DuplicateGroup>> =
@@ -227,6 +241,39 @@ class MediaRepository(
         syncPreferences.setAutoScanEnabled(enabled)
         AutoScanScheduler.setEnabled(context, enabled)
     }
+
+    suspend fun setThemeMode(mode: AppThemeMode) = syncPreferences.setThemeMode(mode)
+    suspend fun setDynamicColor(enabled: Boolean) = syncPreferences.setDynamicColor(enabled)
+    suspend fun setDefaultColumns(columns: Int) = syncPreferences.setDefaultColumns(columns)
+    suspend fun setBlurThreshold(threshold: Float) = syncPreferences.setBlurThreshold(threshold)
+
+    suspend fun clearCaches(): Long = withContext(Dispatchers.IO) {
+        var cleared = 0L
+        listOf(
+            File(context.cacheDir, "image_cache"),
+            File(context.cacheDir, "shared_clean"),
+            File(context.cacheDir, "vault_play"),
+        ).forEach { dir ->
+            if (dir.exists()) {
+                dir.walkBottomUp().forEach { f ->
+                    if (f.isFile) {
+                        cleared += f.length()
+                        runCatching { f.delete() }
+                    }
+                }
+            }
+        }
+        cleared
+    }
+
+    suspend fun saveEditedPhotoCopy(item: MediaItem, spec: PhotoEditSpec): Boolean {
+        val uri = PhotoEditorHelper.saveEditedCopy(context, item, spec) ?: return false
+        syncEngine.sync()
+        return uri != Uri.EMPTY
+    }
+
+    suspend fun decryptVaultToTempFile(vaultId: String, extension: String = "mp4"): File? =
+        vaultManager.decryptToTempFile(vaultId, extension)
 
     suspend fun setReviewState(mediaId: Long, state: ReviewState) {
         mediaDao.updateReviewState(mediaId, state.code)

@@ -38,5 +38,6 @@ dependencies {
     api(libs.coil.compose)
     api(libs.coil.video)
 
+    testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

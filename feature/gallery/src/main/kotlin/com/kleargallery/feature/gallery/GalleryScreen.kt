@@ -33,6 +33,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
@@ -42,10 +44,13 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -146,6 +151,7 @@ private fun buildDateGroupedEntries(items: List<MediaItem>): List<GalleryGridEnt
 fun GalleryScreen(
     viewModel: GalleryViewModel,
     onMediaClick: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -156,6 +162,7 @@ fun GalleryScreen(
     var showMultiShareSheet by remember { mutableStateOf(false) }
     var showMultiTagSheet by remember { mutableStateOf(false) }
     var showMultiAlbumSheet by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
     val trashLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
@@ -283,6 +290,30 @@ fun GalleryScreen(
                     },
                     actions = {
                         if (state.mode == GalleryTabMode.PHOTOS) {
+                            Box {
+                                IconButton(onClick = { showSortMenu = true }) {
+                                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort")
+                                }
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                ) {
+                                    GallerySortOrder.entries.forEach { order ->
+                                        DropdownMenuItem(
+                                            text = { Text(order.label) },
+                                            trailingIcon = if (state.sortOrder == order) {
+                                                { Icon(Icons.Filled.Check, contentDescription = null) }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                viewModel.setSortOrder(order)
+                                                showSortMenu = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                             IconButton(onClick = viewModel::cycleColumnCount) {
                                 Icon(Icons.Filled.GridView, contentDescription = "Grid columns (${state.columnCount})")
                             }
@@ -290,7 +321,7 @@ fun GalleryScreen(
                         if (state.isSyncing) {
                             CircularProgressIndicator(
                                 modifier = Modifier
-                                    .padding(end = 16.dp)
+                                    .padding(end = 8.dp)
                                     .height(20.dp)
                                     .width(20.dp),
                                 strokeWidth = 2.dp,
@@ -299,6 +330,9 @@ fun GalleryScreen(
                             IconButton(onClick = viewModel::syncNow) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Sync MediaStore")
                             }
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
                         }
                     },
                 )

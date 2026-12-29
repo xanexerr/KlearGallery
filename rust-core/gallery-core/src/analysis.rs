@@ -142,4 +142,10 @@ mod tests {
 
         assert_eq!(compute_dhash(&img_a), compute_dhash(&img_b));
     }
+
+    #[test]
+    fn corrupt_or_empty_bytes_return_error_without_panicking() {
+        assert!(analyze_encoded_bytes(&[]).is_err());
+        assert!(analyze_encoded_bytes(&[0xFF, 0xD8, 0xFF, 0x00, 0x01]).is_err());
+    }
 }

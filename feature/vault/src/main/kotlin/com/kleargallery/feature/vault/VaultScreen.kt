@@ -2,6 +2,9 @@ package com.kleargallery.feature.vault
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -64,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -72,12 +76,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.kleargallery.core.model.MediaType
 import com.kleargallery.core.model.VaultItem
 import com.kleargallery.core.ui.components.EmptyStateView
 import com.kleargallery.core.ui.components.photoGridDragSelect
 import com.kleargallery.core.ui.util.formatFileSize
+import java.io.File
+import androidx.media3.common.MediaItem as Media3Item
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -386,8 +396,23 @@ private fun VaultPreviewDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val fullBytes by produceState<ByteArray?>(initialValue = null, key1 = item.vaultId) {
-        value = viewModel.loadFullBytes(item.vaultId)
+    val isVideo = item.mediaType == MediaType.VIDEO
+
+    val fullBytes by produceState<ByteArray?>(initialValue = null, key1 = item.vaultId, key2 = isVideo) {
+        if (!isVideo) {
+            value = viewModel.loadFullBytes(item.vaultId)
+        }
+    }
+    val tempVideoFile by produceState<File?>(initialValue = null, key1 = item.vaultId, key2 = isVideo) {
+        if (isVideo) {
+            value = viewModel.decryptVideoTempFile(item.vaultId)
+        }
+    }
+
+    DisposableEffect(tempVideoFile) {
+        onDispose {
+            tempVideoFile?.let { runCatching { it.delete() } }
+        }
     }
 
     Dialog(
@@ -399,7 +424,37 @@ private fun VaultPreviewDialog(
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
-            if (fullBytes == null) {
+            if (isVideo) {
+                val videoFile = tempVideoFile
+                if (videoFile == null) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                } else {
+                    val exoPlayer = remember(videoFile.absolutePath) {
+                        ExoPlayer.Builder(context).build().apply {
+                            setMediaItem(Media3Item.fromUri(Uri.fromFile(videoFile)))
+                            repeatMode = Player.REPEAT_MODE_ONE
+                            prepare()
+                            playWhenReady = true
+                        }
+                    }
+                    DisposableEffect(exoPlayer) {
+                        onDispose { exoPlayer.release() }
+                    }
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                player = exoPlayer
+                                useController = true
+                                layoutParams = FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else if (fullBytes == null) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else {
                 AsyncImage(

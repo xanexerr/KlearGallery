@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -88,6 +89,7 @@ import androidx.media3.common.MediaItem as Media3Item
 fun PhotoViewerScreen(
     mediaId: Long,
     viewModel: GalleryViewModel,
+    onEditClick: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
     val galleryState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -183,6 +185,11 @@ fun PhotoViewerScreen(
                                 contentDescription = "Favorite",
                                 tint = if (currentItem.isFavorite) Color(0xFFFF5252) else Color.White,
                             )
+                        }
+                        if (currentItem.mediaType == MediaType.IMAGE) {
+                            IconButton(onClick = { onEditClick(currentItem.mediaId) }) {
+                                Icon(Icons.Filled.Tune, contentDescription = "Edit photo")
+                            }
                         }
                         IconButton(onClick = { showTagSheet = true }) {
                             Icon(Icons.AutoMirrored.Filled.Label, contentDescription = "Tags")

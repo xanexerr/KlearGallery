@@ -144,6 +144,19 @@ class VaultManager(
         runCatching { decryptFileToBytes(getOrCreateKey(), encFile) }.getOrNull()
     }
 
+    suspend fun decryptToTempFile(vaultId: String, extension: String = "mp4"): File? = withContext(Dispatchers.IO) {
+        val encFile = File(vaultDir, "$vaultId.enc")
+        if (!encFile.exists()) return@withContext null
+        runCatching {
+            val playDir = File(context.cacheDir, "vault_play").apply { mkdirs() }
+            val temp = File(playDir, "${vaultId}_${System.currentTimeMillis()}.$extension")
+            FileOutputStream(temp).use { out ->
+                decryptFileToStream(getOrCreateKey(), encFile, out)
+            }
+            temp
+        }.getOrNull()
+    }
+
     suspend fun restoreFromVault(items: List<VaultItem>): Int = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext 0
         val key = getOrCreateKey()
